@@ -1,25 +1,32 @@
-# Lay thu muc MetaTrader 5 (dang .zip) ma KHONG can may Windows.
+# Lay thu muc MetaTrader 5 (dang .zip) KEM EA PyEABridge DA BIEN DICH SAN (.ex5) ma KHONG can may Windows.
 #
-# GitHub cho muon mien phi mot may Windows trong vai phut: workflow nay cai MT5 len do, nen thu muc da cai thanh
-# MOT FILE ZIP ("artifact"), ban tai ve dien thoai roi chon trong app (Ket noi MT5 nhanh -> "Chon tep .zip MT5").
+# GitHub cho muon mien phi mot may Windows trong vai phut: workflow nay (1) cai MT5 len do, (2) bien dich EA PyEABridge bang MetaEditor THAT
+# (viec ma tren dien thoai MetaEditor phai chay qua Box64 mat 15+ phut), (3) dong goi tat ca thanh MOT FILE ZIP ("artifact"). Tai ve dien thoai
+# roi chon trong app (Ket noi MT5 nhanh -> "Chon tep .zip MT5"): app thay EA da bien dich san va KHOP ma nguon (so sha256) thi BO QUA buoc bien dich.
 #
 # CACH DUNG (chi can dien thoai):
 #   1. Repo tren GitHub -> Add file -> Create new file -> ten:  .github/workflows/mt5-portable.yml
-#      -> dan toan bo noi dung file nay -> Commit.
-#      (File zip du an KHONG tu them workflow moi vao repo; phai tao tay nhu build-apk.yml.)
-#   2. Tab Actions -> chon "Lay thu muc MT5 (zip)" ben trai -> Run workflow -> Run workflow. Cho ~5-10 phut.
-#   3. Mo lan chay xong -> keo xuong muc Artifacts -> bam "mt5-portable" de tai ve (can dang nhap GitHub).
-#      Dien thoai luu file .zip vao Downloads.
-#   4. App PyEA -> Ket noi MT5 nhanh -> "Chon tep .zip MT5" -> chon file vua tai -> nhap login/mat khau/server -> Bat dau.
+#      (da co file nay roi thi mo no -> bieu tuong cay but -> xoa het noi dung cu) -> dan toan bo noi dung file nay -> Commit.
+#      (File zip du an KHONG tu them/sua workflow trong repo; phai lam tay nhu build-apk.yml.)
+#   2. Repo phai co ma nguon app de lay EA: dua file pyea-runner.zip (hoac du an da giai nen) len repo nhu khi build APK. Workflow tu tim
+#      PyEABridge.mq5.txt (file roi, hoac ben trong .zip). Khong co thi chi tao zip MT5 nhu cu va dien thoai tu bien dich EA.
+#   3. Tab Actions -> chon "Lay thu muc MT5 (zip)" ben trai -> Run workflow (de nguyen o "bien dich san EA") -> Run workflow. Cho ~6-12 phut.
+#   4. Mo lan chay xong: muc Summary ngay dau trang cho biet EA bien dich THANH CONG hay LOI (co kem dong loi nguyen van de gui lai).
+#      Keo xuong muc Artifacts -> bam "mt5-portable" de tai ve (can dang nhap GitHub). Dien thoai luu file .zip vao Downloads.
+#   5. App PyEA -> Ket noi MT5 nhanh -> "Chon tep .zip MT5" -> chon file vua tai -> nhap login/mat khau/server -> Bat dau.
+#      Trong nhat ky cai se thay dong "Dung EA BIEN DICH SAN" va buoc bien dich xong ngay (khong mat 15+ phut tren dien thoai).
+#   Chi can chay lai workflow khi ma nguon EA (PyEABridge.mq5.txt) doi. EA doi ma app van chay: dien thoai thay sha256 khac thi tu bien dich nhu cu.
 #
 # LUU Y THANG THAN:
-#   - CHUA CHAY THAT tren GitHub. Neu buoc nao do, gui lai anh/chu cua buoc loi.
+#   - CHUA CHAY THAT tren GitHub (khong co may Windows de thu). Neu buoc nao do, gui lai anh/chu cua buoc loi.
+#   - Cac co dong lenh cua MetaEditor (/portable /compile /log) theo tai lieu MetaQuotes, chua thu tren may that. EA cung CHUA TUNG duoc bien dich
+#     tren MT5 that: neu co loi bien dich thi Summary hien nguyen van de sua ma nguon (zip MT5 van duoc tao, buoc bien dich KHONG lam hong lan chay).
 #   - CHUA BIET terminal64.exe co chay duoc duoi Wine+Box64 tren dien thoai hay khong (bo cai mt5setup.exe thi da biet la
 #     quay vong). Day chi la thu bo qua buoc cai.
 #   - Repo CONG KHAI: artifact cua repo cong khai ai dang nhap GitHub cung tai duoc trong thoi gian luu (retention).
-#     Vi vay file chi luu 3 ngay va chi chua phan mem MT5 chua dang nhap (khong co tai khoan, khong co mat khau).
-#     Hay xoa artifact sau khi tai (Actions -> lan chay -> thung rac canh artifact). Phan mem MetaTrader thuoc MetaQuotes:
-#     chi dung cho ban than, dung dua ban zip len noi cong khai.
+#     Vi vay file chi luu 3 ngay va chi chua phan mem MT5 chua dang nhap (khong co tai khoan, khong co mat khau) + EA da bien dich (ma nguon
+#     EA khong bi lo qua zip nay nhung .ex5 la ma may cua no). Hay xoa artifact sau khi tai (Actions -> lan chay -> thung rac canh artifact).
+#     Phan mem MetaTrader thuoc MetaQuotes: chi dung cho ban than, dung dua ban zip len noi cong khai.
 name: Lay thu muc MT5 (zip)
 
 on:
@@ -29,6 +36,11 @@ on:
         description: "Link bo cai MT5 cua san (https://...). De trong = ban chung cua MetaQuotes"
         required: false
         default: ""
+      compile_ea:
+        description: "Bien dich san EA PyEABridge (.ex5) de dien thoai khoi tu bien dich (can ma nguon app trong repo)"
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read
@@ -37,7 +49,7 @@ jobs:
   mt5:
     name: Cai MT5 tren Windows va dong goi
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Tai bo cai MT5
         shell: pwsh
@@ -109,6 +121,325 @@ jobs:
             if (Test-Path $x) { Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue }
           }
 
+      - name: Lay ma nguon du an trong repo (de tim EA)
+        if: ${{ inputs.compile_ea }}
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Cai Python (de bien dich EA)
+        if: ${{ inputs.compile_ea }}
+        continue-on-error: true
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Bien dich EA bang MetaEditor THAT. KHONG BAO GIO lam hong lan chay: loi chi thanh canh bao + Summary (zip MT5 van tao).
+      # Dien thoai chi dung .ex5 khi sha256 ma nguon trong .ex5.meta trung ma nguon app cap; khac la tu bien dich nhu cu.
+      - name: Bien dich EA PyEABridge bang MetaEditor
+        if: ${{ inputs.compile_ea }}
+        continue-on-error: true
+        shell: python
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          # Bien dich EA PyEABridge bang MetaEditor THAT tren may Windows cua GitHub, de DIEN THOAI KHOI TU BIEN DICH (tren dien thoai MetaEditor chay qua Box64 mat 15+ phut).
+          # Buoc nay KHONG BAO GIO lam hong cac buoc sau: moi loi chi thanh canh bao + ghi vao Summary; zip MT5 van duoc tao nhu cu.
+          # An toan: .meta ghi sha256 cua ma nguon da bien dich; dien thoai chi dung .ex5 khi ma nguon app cap TRUNG tung byte (khac la tu bien dich nhu cu).
+          import datetime
+          import hashlib
+          import os
+          import re
+          import subprocess
+          import sys
+          import time
+          import zipfile
+
+          try:
+              sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+          except Exception:
+              pass
+
+          NAME = "PyEABridge"
+          MT5 = os.environ["MT5_DIR"]
+          RUN_TMP = os.environ.get("RUNNER_TEMP") or os.getcwd()
+          WORK = os.path.join(RUN_TMP, "pyea_ea")          # duong dan KHONG co dau cach: MetaEditor doc /compile:<duong dan> khong can ngoac kep
+          ROOT = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
+          TMO = int(os.environ.get("EA_COMPILE_TIMEOUT") or "240")
+          GRACE = int(os.environ.get("EA_COMPILE_GRACE") or "15")
+          EXIT_WAIT = int(os.environ.get("EA_EXIT_WAIT") or "20")
+          LIMIT = 4 << 20
+          BOM = b"\xef\xbb\xbf"
+          NAMES = (NAME.lower() + ".mq5.txt", NAME.lower() + ".mq5")
+
+
+          def sha(b):
+              return hashlib.sha256(b).hexdigest()
+
+
+          def put_env(status, note):
+              note = re.sub(r"[\r\n]+", " ", str(note))[:300]
+              p = os.environ.get("GITHUB_ENV")
+              if p:
+                  with open(p, "a", encoding="utf-8") as f:
+                      f.write("EA_STATUS=%s\nEA_NOTE=%s\n" % (status, note))
+
+
+          def summary(lines):
+              text = "\n".join(lines) + "\n"
+              p = os.environ.get("GITHUB_STEP_SUMMARY")
+              if p:
+                  with open(p, "a", encoding="utf-8") as f:
+                      f.write(text)
+
+
+          def annotate(kind, title, msg):
+              print("::%s title=%s::%s" % (kind, title, re.sub(r"[\r\n]+", " ", msg)[:900]))
+
+
+          def find_sources():
+              """(file roi, file nam trong .zip cua repo). Moi phan tu: (nhan, bytes[, date_time])."""
+              loose, zipped = [], []
+              for dp, dn, fn in os.walk(ROOT):
+                  dn[:] = [d for d in dn if d != ".git"]
+                  for f in fn:
+                      p = os.path.join(dp, f)
+                      rel = os.path.relpath(p, ROOT).replace("\\", "/")
+                      low = f.lower()
+                      if low in NAMES:
+                          try:
+                              if 0 < os.path.getsize(p) <= LIMIT:
+                                  with open(p, "rb") as fh:
+                                      loose.append((rel, fh.read()))
+                          except OSError:
+                              pass
+                      elif low.endswith(".zip"):
+                          try:
+                              with zipfile.ZipFile(p) as z:
+                                  for zi in z.infolist():
+                                      base = zi.filename.replace("\\", "/").rsplit("/", 1)[-1].lower()
+                                      if base in NAMES and 0 < zi.file_size <= LIMIT:
+                                          zipped.append((rel + "!" + zi.filename, z.read(zi), zi.date_time))
+                          except (zipfile.BadZipFile, OSError, NotImplementedError, RuntimeError, ValueError, EOFError):
+                              pass
+              return loose, zipped
+
+
+          def pick(loose, zipped):
+              """File roi trong repo (du an da giai nen) duoc uu tien; neu khong co thi ban TRONG .zip co ngay cap nhat moi nhat."""
+              if loose:
+                  loose = sorted(loose, key=lambda t: (not t[0].lower().endswith("assets/" + NAMES[0]), len(t[0])))
+                  return loose[0]
+              if zipped:
+                  return sorted(zipped, key=lambda t: (t[2], t[0]))[-1][:2]
+              return None
+
+
+          def app_view(raw):
+              """Dung nhu app doc roi gui cho dien thoai (doc utf-8, doi moi kieu xuong dong thanh LF, ma hoa lai utf-8): sha256 PHAI tinh tren dung day."""
+              t = raw.decode("utf-8")
+              return t.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
+
+
+          def log_text(path):
+              try:
+                  with open(path, "rb") as f:
+                      raw = f.read()
+              except OSError:
+                  return ""
+              if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+                  return raw.decode("utf-16", errors="replace")
+              if raw[:3] == BOM:
+                  return raw[3:].decode("utf-8", errors="replace")
+              if b"\x00" in raw[:400]:
+                  return raw.decode("utf-16-le", errors="replace")
+              return raw.decode("utf-8", errors="replace")
+
+
+          def state(ex5, lg, t0):
+              fresh = os.path.isfile(ex5) and os.path.getsize(ex5) > 0 and os.path.getmtime(ex5) >= t0
+              text = log_text(lg)
+              m = re.search(r"Result:\s*(\d+)\s+errors?,\s*(\d+)\s+warnings?", text, re.I)
+              return fresh, text, (int(m.group(1)) if m else None), (int(m.group(2)) if m else None)
+
+
+          def start_metaeditor(exe, mq5):
+              kw = dict(cwd=WORK, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              if os.name == "nt":
+                  # dung DANG TAI LIEU cua MetaQuotes: /compile:"duong dan" (chuoi nguyen van, khong de Python tu them ngoac kep quanh ca doi so)
+                  return subprocess.Popen('"%s" /portable /compile:"%s" /log' % (exe, mq5), **kw)
+              return subprocess.Popen([exe, "/portable", "/compile:" + mq5, "/log"], **kw)
+
+
+          def compile_once(loc, bom, data):
+              """loc: 'ngoai' = ban sao trong thu muc rieng (khong dau cach), 'trong' = ngay trong MQL5/Experts cua thu muc MT5 (dung nhu tren dien thoai)."""
+              label = "%s-%s" % (loc, "bom" if bom else "khong-bom")
+              os.makedirs(WORK, exist_ok=True)
+              d = WORK if loc == "ngoai" else os.path.join(MT5, "MQL5", "Experts")
+              os.makedirs(d, exist_ok=True)
+              mq5, ex5, lg = (os.path.join(d, NAME + e) for e in (".mq5", ".ex5", ".log"))
+              for p in (ex5, lg):
+                  if os.path.exists(p):
+                      os.remove(p)
+              with open(mq5, "wb") as f:
+                  f.write(data)
+              t0 = time.time() - 2
+              exe = os.path.join(MT5, "metaeditor64.exe")
+              print("[%s] %s /portable /compile:%s /log" % (label, exe, mq5), flush=True)
+              p = start_metaeditor(exe, mq5)
+              begin = time.time()
+              seen = None
+              timed_out = False
+              while True:
+                  time.sleep(1.0)
+                  fresh, text, errs, warns = state(ex5, lg, t0)
+                  if p.poll() is not None:
+                      # da thoat. Cho ket qua hien ra (he thong tep ghi not; hoac chuong trinh tu chay lai thanh tien trinh khac roi thoat ngay):
+                      # biet ket qua khi nhat ky co dong "Result:" va (co loi, hoac .ex5 moi da co). Khong co thi doi toi da EXIT_WAIT giay.
+                      until = time.time() + EXIT_WAIT
+                      while time.time() < until:
+                          fresh, text, errs, warns = state(ex5, lg, t0)
+                          if errs is not None and (errs > 0 or fresh):
+                              break
+                          time.sleep(1.0)
+                      time.sleep(1.0)
+                      break
+                  if fresh or errs is not None:
+                      seen = seen or time.time()
+                      if time.time() - seen > GRACE:     # xong roi nhung khong tu thoat: dung han
+                          break
+                  if time.time() - begin > TMO:
+                      timed_out = True
+                      break
+              code = p.poll()
+              if code is None:
+                  p.kill()
+                  try:
+                      p.wait(timeout=20)
+                  except Exception:
+                      pass
+                  time.sleep(1.0)
+              fresh, text, errs, warns = state(ex5, lg, t0)
+              ok = bool(fresh and errs in (None, 0))
+              r = dict(label=label, loc=loc, fresh=fresh, ok=ok, text=text, errs=errs, warns=warns, code=code, secs=int(time.time() - begin), timed_out=timed_out, ex5=ex5)
+              print("[%s] xong sau %ds: ma thoat=%s, .ex5 moi=%s, loi=%s, canh bao=%s%s" % (label, r["secs"], code, fresh, errs, warns, ", HET GIO" if timed_out else ""), flush=True)
+              if loc == "trong":                         # don dep: zip chi can .ex5 (+ .meta); ban nguon co BOM va nhat ky o day khong duoc nam lai trong zip
+                  for q in (mq5, lg):
+                      try:
+                          os.remove(q)
+                      except OSError:
+                          pass
+                  if not ok and os.path.exists(ex5):
+                      try:
+                          os.remove(ex5)
+                      except OSError:
+                          pass
+              return r
+
+
+          def log_excerpt(text, n_err=40, n_tail=40):
+              lines = [l.rstrip() for l in text.replace("\r", "").split("\n") if l.strip()]
+              errs = [l for l in lines if re.search(r"\berror\b", l, re.I)][:n_err]
+              tail = lines[-n_tail:]
+              return errs, tail
+
+
+          def main():
+              summary(["## EA PyEABridge: bien dich san tren Windows cua GitHub", ""])
+              loose, zipped = find_sources()
+              cands = [(a, b) for a, b in loose] + [(a, b) for a, b, _ in zipped]
+              sel = pick(loose, zipped)
+              if not sel:
+                  msg = "Khong thay PyEABridge.mq5.txt trong repo (cung khong co file .zip nao chua no)"
+                  annotate("warning", "Khong co ma nguon EA", msg + ": dua pyea-runner.zip (hoac du an da giai nen) len repo roi chay lai. Zip MT5 van duoc tao, dien thoai se tu bien dich EA.")
+                  summary(["- **BO QUA**: " + msg + ".", "- Zip MT5 van duoc tao nhu cu; dien thoai se tu bien dich EA (cham hon nhieu).", "- Cach sua: dua file `pyea-runner.zip` len repo nay (nhu khi build APK) roi chay lai workflow."])
+                  put_env("skip", "khong thay ma nguon EA trong repo (PyEABridge.mq5.txt)")
+                  return
+              where, raw = sel
+              try:
+                  src = app_view(raw)
+              except UnicodeDecodeError as e:
+                  annotate("warning", "Ma nguon EA khong phai UTF-8", str(e))
+                  summary(["- **BO QUA**: `%s` khong phai UTF-8 (%s)." % (where, e)])
+                  put_env("skip", "ma nguon EA khong phai UTF-8")
+                  return
+              src_sha = sha(src)
+              summary(["- Ma nguon: `%s` (sha256 `%s`)" % (where, src_sha)])
+              distinct = sorted({sha(app_view(b)) for _, b in cands if b})
+              if len(distinct) > 1:
+                  annotate("warning", "Nhieu ban EA khac nhau trong repo", "tim thay %d ban PyEABridge.mq5.txt khac nhau (da chon %s). Neu chon nham thi dien thoai se tu bien dich; hay xoa file zip cu trong repo." % (len(distinct), where))
+                  summary(["- CANH BAO: repo co **%d** ban EA khac nhau:" % len(distinct)] + ["  - `%s` -> `%s`" % (a, sha(app_view(b))[:12]) for a, b in cands])
+              exe = os.path.join(MT5, "metaeditor64.exe")
+              if not os.path.isfile(exe):
+                  annotate("warning", "Khong co metaeditor64.exe", "thu muc MT5 khong co metaeditor64.exe nen khong bien dich duoc EA")
+                  summary(["- **THAT BAI**: khong thay `metaeditor64.exe` trong thu muc MT5."])
+                  put_env("fail", "khong co metaeditor64.exe de bien dich")
+                  return
+              data_bom = src if src.startswith(BOM) else BOM + src
+              results = []
+              for loc in ("ngoai", "trong"):
+                  for bom in (True, False):
+                      r = compile_once(loc, bom, data_bom if bom else src)
+                      results.append(r)
+                      if r["ok"] or r["timed_out"]:
+                          break
+                      if r["errs"] and r["errs"] > 0:
+                          continue                         # MetaEditor DA doc ma nguon va bao loi that: thu ban khong BOM (dung byte dien thoai se bien dich)
+                      break                                # khong ra ket qua gi: doi cho dat ban sao roi thu lai
+                  last = results[-1]
+                  if last["ok"] or last["timed_out"] or (last["errs"] and last["errs"] > 0):
+                      break                                # xong, het gio, hoac loi that (doi cho khong cuu duoc)
+              last = results[-1]
+              good = last if last["ok"] else None
+
+              def verdict(r):
+                  return "OK" if r["ok"] else ("HET GIO" if r["timed_out"] else ("%s LOI" % r["errs"] if r["errs"] else "KHONG RA KET QUA"))
+              rows = ["- Lan bien dich: " + "; ".join("%s: %s (%ds)" % (r["label"], verdict(r), r["secs"]) for r in results)]
+              if not good:
+                  shown = [r for r in results if r["text"].strip()]
+                  errs, tail = log_excerpt((shown[-1] if shown else last)["text"])
+                  reason = ("het gio %ds khong ra ket qua" % TMO) if last["timed_out"] else ("MetaEditor bao %s loi" % last["errs"] if last["errs"] else "khong sinh ra .ex5 moi")
+                  annotate("warning", "EA PyEABridge bien dich LOI", "%s. Xem Summary cua lan chay nay (copy nguyen van gui lai de sua). Zip MT5 van duoc tao; dien thoai se tu bien dich." % reason)
+                  summary(["- **THAT BAI**: " + reason + ".", "- Zip MT5 van duoc tao nhu cu; dien thoai se tu bien dich EA. **Gui nguyen van doan duoi day de sua ma nguon EA.**"] + rows
+                          + ["", "### Dong loi", "```"] + (errs or ["(khong co dong nao chua 'error')"]) + ["```", "", "### Duoi nhat ky MetaEditor", "```"] + (tail or ["(nhat ky rong hoac khong co)"]) + ["```"])
+                  put_env("fail", reason)
+                  return
+              ex5_bytes = open(good["ex5"], "rb").read()
+              dest = os.path.join(MT5, "MQL5", "Experts")
+              os.makedirs(dest, exist_ok=True)
+              with open(os.path.join(dest, NAME + ".ex5"), "wb") as f:
+                  f.write(ex5_bytes)
+
+              def size(n):
+                  try:
+                      return os.path.getsize(os.path.join(MT5, n))
+                  except OSError:
+                      return 0
+              meta = [("format", "1"), ("name", NAME), ("src_sha256", src_sha), ("ex5_sha256", sha(ex5_bytes)), ("ex5_bytes", len(ex5_bytes)), ("source", where.replace("\n", " ")),
+                      ("compile_input", good["label"]), ("errors", good["errs"] if good["errs"] is not None else "unknown"), ("warnings", good["warns"] if good["warns"] is not None else "unknown"),
+                      ("builder", "GitHub Actions Windows (%s)" % (os.environ.get("ImageOS") or os.environ.get("RUNNER_OS") or "windows")),
+                      ("compiled_utc", datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
+                      ("terminal64_bytes", size("terminal64.exe")), ("metaeditor64_bytes", size("metaeditor64.exe"))]
+              with open(os.path.join(dest, NAME + ".ex5.meta"), "w", encoding="utf-8", newline="\n") as f:
+                  f.write("".join("%s=%s\n" % kv for kv in meta))
+              note = "%s.ex5 %d byte, %s loi, %s canh bao, ma nguon sha256 %s" % (NAME, len(ex5_bytes), good["errs"] if good["errs"] is not None else "?", good["warns"] if good["warns"] is not None else "?", src_sha[:12])
+              print("OK: " + note, flush=True)
+              summary(["- **THANH CONG**: " + note + ".", "- Da dat `MQL5/Experts/%s.ex5` + `%s.ex5.meta` vao thu muc MT5 se dong goi: dien thoai se **bo qua buoc bien dich** neu ma nguon trong app trung sha256 nay." % (NAME, NAME)] + rows)
+              put_env("ok", note)
+
+
+          try:
+              main()
+          except Exception:                                   # noqa: BLE001 - buoc nay khong duoc phep lam hong ca lan chay
+              import traceback
+              tb = traceback.format_exc()
+              print(tb)
+              annotate("warning", "Buoc bien dich EA gap loi bat ngo", tb.strip().splitlines()[-1])
+              summary(["- **LOI bat ngo trong buoc bien dich EA** (zip MT5 van duoc tao):", "```"] + tb.strip().splitlines()[-12:] + ["```"])
+              put_env("fail", "loi bat ngo trong buoc bien dich EA")
+
       - name: Kiem tra thu muc truoc khi dong goi
         shell: pwsh
         run: |
@@ -125,6 +456,10 @@ jobs:
           foreach ($a in $acc) { Write-Host "Xoa khoi ban dong goi: $($a.FullName)"; Remove-Item $a.FullName -Force }
           $keys = $files | Where-Object { $_.Name -match '\.(pem|pfx|key|jks|keystore)$' }
           foreach ($k in $keys) { Write-Host "::warning title=Tep ten giong khoa::$($k.FullName)" }
+          $eaNote = $env:EA_NOTE
+          if ([string]::IsNullOrWhiteSpace($eaNote)) { $eaNote = 'KHONG (buoc bien dich EA khong chay hoac bi tat) - dien thoai se tu bien dich' } elseif ($env:EA_STATUS -ne 'ok') { $eaNote = "KHONG ($eaNote) - dien thoai se tu bien dich" }
+          $ex5 = Join-Path $d 'MQL5\Experts\PyEABridge.ex5'
+          if (($env:EA_STATUS -eq 'ok') -and -not (Test-Path $ex5)) { Write-Host "::warning title=Thieu PyEABridge.ex5::buoc bien dich bao OK nhung khong thay $ex5"; $eaNote = 'KHONG (thieu PyEABridge.ex5 sau khi bien dich) - dien thoai se tu bien dich' }
           $sig = Get-AuthenticodeSignature (Join-Path $d 'terminal64.exe')
           $sha = (Get-FileHash (Join-Path $d 'terminal64.exe') -Algorithm SHA256).Hash
           $sum = @(
@@ -134,6 +469,7 @@ jobs:
             "- So tep: $($files.Count) - dung luong: $mb MB",
             "- terminal64.exe SHA-256: ``$sha``",
             "- Chu ky so cua terminal64.exe: $($sig.Status)",
+            "- EA PyEABridge da bien dich san: $eaNote",
             "",
             "Tai artifact **mt5-portable** o muc Artifacts cuoi trang nay, roi chon trong app PyEA (Ket noi MT5 nhanh -> Chon tep .zip MT5)."
           )
