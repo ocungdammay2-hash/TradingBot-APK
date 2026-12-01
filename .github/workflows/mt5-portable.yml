@@ -23,6 +23,8 @@
 #     tren MT5 that: neu co loi bien dich thi Summary hien nguyen van de sua ma nguon (zip MT5 van duoc tao, buoc bien dich KHONG lam hong lan chay).
 #   - CHUA BIET terminal64.exe co chay duoc duoi Wine+Box64 tren dien thoai hay khong (bo cai mt5setup.exe thi da biet la
 #     quay vong). Day chi la thu bo qua buoc cai.
+#   - Buoc "Don ma nguon mau": xoa cac script mau cua MT5 chua co .ex5 (log that tren dien thoai: MT5 tu bien dich nen 18 script mau mat ~80 phut va an ~3 nhan CPU).
+#     Khong anh huong EA cau noi. Summary ghi so tep da xoa.
 #   - Repo CONG KHAI: artifact cua repo cong khai ai dang nhap GitHub cung tai duoc trong thoi gian luu (retention).
 #     Vi vay file chi luu 3 ngay va chi chua phan mem MT5 chua dang nhap (khong co tai khoan, khong co mat khau) + EA da bien dich (ma nguon
 #     EA khong bi lo qua zip nay nhung .ex5 la ma may cua no). Hay xoa artifact sau khi tai (Actions -> lan chay -> thung rac canh artifact).
@@ -440,6 +442,33 @@ jobs:
               summary(["- **LOI bat ngo trong buoc bien dich EA** (zip MT5 van duoc tao):", "```"] + tb.strip().splitlines()[-12:] + ["```"])
               put_env("fail", "loi bat ngo trong buoc bien dich EA")
 
+      # v35: log THAT tren dien thoai 2026-12-01: sau khi khoi dong, MT5 tu bien dich NEN 18 script mau (MQL5\Scripts\Examples, chua co .ex5): moi cai 200-430 giay duoi Box64,
+      # tong ~80 phut, MetaEditor + terminal an ~3 nhan CPU. May Windows nay chi chay terminal 40 giay nen khong kip bien dich. Ma nguon mau KHONG can cho EA cau noi:
+      # xoa cac tep nguon (.mq5/.mqproj) CHUA co .ex5 canh no de dien thoai khoi bien dich. Tep da co .ex5 va PyEABridge.mq5 giu nguyen. Loi o buoc nay chi la canh bao.
+      - name: Don ma nguon mau chua bien dich (de dien thoai khoi tu bien dich nen)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $mql = Join-Path $env:MT5_DIR 'MQL5'
+          $removed = New-Object System.Collections.Generic.List[string]
+          foreach ($sub in @('Scripts', 'Experts', 'Indicators')) {
+            $root = Join-Path $mql $sub
+            if (-not (Test-Path -LiteralPath $root)) { continue }
+            $srcs = @(Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq '.mq5' -or $_.Extension -eq '.mqproj' })
+            foreach ($s in $srcs) {
+              if ($s.Name -eq 'PyEABridge.mq5') { continue }
+              $ex5 = [System.IO.Path]::ChangeExtension($s.FullName, '.ex5')
+              if (Test-Path -LiteralPath $ex5) { continue }
+              $removed.Add($s.FullName.Substring($mql.Length + 1))
+              Remove-Item -LiteralPath $s.FullName -Force -ErrorAction SilentlyContinue
+            }
+          }
+          $note = "$($removed.Count) tep nguon mau chua bien dich da xoa khoi ban dong goi"
+          Write-Host $note
+          foreach ($r in ($removed | Select-Object -First 40)) { Write-Host "  - $r" }
+          "PRUNE_NOTE=$note" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Kiem tra thu muc truoc khi dong goi
         shell: pwsh
         run: |
@@ -456,6 +485,8 @@ jobs:
           foreach ($a in $acc) { Write-Host "Xoa khoi ban dong goi: $($a.FullName)"; Remove-Item $a.FullName -Force }
           $keys = $files | Where-Object { $_.Name -match '\.(pem|pfx|key|jks|keystore)$' }
           foreach ($k in $keys) { Write-Host "::warning title=Tep ten giong khoa::$($k.FullName)" }
+          $pruneNote = $env:PRUNE_NOTE
+          if ([string]::IsNullOrWhiteSpace($pruneNote)) { $pruneNote = 'buoc don mau khong chay - lan dau MT5 co the tu bien dich nen tren dien thoai (rat lau)' }
           $eaNote = $env:EA_NOTE
           if ([string]::IsNullOrWhiteSpace($eaNote)) { $eaNote = 'KHONG (buoc bien dich EA khong chay hoac bi tat) - dien thoai se tu bien dich' } elseif ($env:EA_STATUS -ne 'ok') { $eaNote = "KHONG ($eaNote) - dien thoai se tu bien dich" }
           $ex5 = Join-Path $d 'MQL5\Experts\PyEABridge.ex5'
@@ -470,6 +501,7 @@ jobs:
             "- terminal64.exe SHA-256: ``$sha``",
             "- Chu ky so cua terminal64.exe: $($sig.Status)",
             "- EA PyEABridge da bien dich san: $eaNote",
+            "- Ma nguon mau chua bien dich (dien thoai se khong phai bien dich nen): $pruneNote",
             "",
             "Tai artifact **mt5-portable** o muc Artifacts cuoi trang nay, roi chon trong app PyEA (Ket noi MT5 nhanh -> Chon tep .zip MT5)."
           )
